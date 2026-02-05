@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Adaptive Wealth Planner</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root { --p: #1e293b; --s: #64748b; --acc: #6366f1; --bg: #f8fafc; --card: #ffffff; --gain: #10b981; }
+        body { font-family: 'Inter', system-ui, sans-serif; background: var(--bg); color: var(--p); margin: 0; padding: 20px; }
+        .wrapper { display: grid; grid-template-columns: 350px 1fr; gap: 24px; max-width: 1400px; margin: 0 auto; }
+        .side { background: var(--card); padding: 24px; border-radius: 16px; box-shadow: 0 4px 15px rgba(0,0,0,0.05); height: fit-content; border: 1px solid #e2e8f0; }
+        .main { display: flex; flex-direction: column; gap: 20px; }
+        .card { background: var(--card); padding: 20px; border-radius: 16px; box-shadow: 0 4px 15px rgba(0,0,0,0.05); border: 1px solid #e2e8f0; }
+        .stat-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 15px; }
+        .mini-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 15px; margin-top: 20px; }
+        .label { font-size: 11px; font-weight: 800; color: var(--s); text-transform: uppercase; letter-spacing: 0.5px; }
+        .val { font-size: 24px; font-weight: 800; margin-top: 4px; }
+        .ctrl { margin-bottom: 18px; }
+        .ctrl-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+        input[type="number"] { width: 85px; padding: 5px; border: 1px solid #cbd5e1; border-radius: 6px; text-align: right; font-weight: bold; }
+        input[type="range"] { width: 100%; accent-color: var(--acc); cursor: pointer; }
+        .milestone { background: #fff1f2; padding: 15px; border-radius: 12px; border: 1px solid #fecaca; display: flex; justify-content: space-between; align-items: center; }
+        .switch { position: relative; width: 40px; height: 20px; }
+        .switch input { opacity: 0; width: 0; height: 0; }
+        .slider { position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0; background: #cbd5e1; transition: .3s; border-radius: 20px; }
+        .slider:before { position: absolute; content: ""; height: 14px; width: 14px; left: 3px; bottom: 3px; background: white; transition: .3s; border-radius: 50%; }
+        input:checked + .slider { background: #ef4444; }
+        input:checked + .slider:before { transform: translateX(20px); }
+        .chart-box { height: 380px; }
+        table { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 10px; }
+        th { text-align: right; padding: 12px; background: #f8fafc; border-bottom: 2px solid #e2e8f0; position: sticky; top: 0; }
+        td { text-align: right; padding: 12px; border-bottom: 1px solid #f1f5f9; }
+        .scroll { max-height: 400px; overflow-y: auto; border-radius: 12px; border: 1px solid #e2e8f0; }
+        .highlight { color: var(--acc); } .green { color: var(--gain); } .red { color: #ef4444; }
+        .info-tag { font-size: 10px; background: #e0e7ff; color: #4338ca; padding: 2px 6px; border-radius: 4px; margin-left: 5px; }
+    </style>
+</head>
+<body>
+
+<div class="wrapper">
+    <div class="side">
+        <h3 style="margin-top:0; font-size: 18px;">Inputs</h3>
+        <div class="ctrl">
+            <div class="ctrl-row"><label class="label">Monthly SIP</label><input type="number" id="n_sip" value="50000"></div>
+            <input type="range" id="r_sip" min="0" max="500000" step="5000" value="50000">
+        </div>
+        <div class="ctrl">
+            <div class="ctrl-row"><label class="label">Step-up % (p.a.)</label><input type="number" id="n_step" value="10"></div>
+            <input type="range" id="r_step" min="0" max="30" value="10">
+        </div>
+        <div class="ctrl">
+            <div class="ctrl-row"><label class="label">Expected ROI %</label><input type="number" id="n_roi" value="12"></div>
+            <input type="range" id="r_roi" min="1" max="25" step="0.5" value="12">
+        </div>
+        <div class="ctrl">
+            <div class="ctrl-row"><label class="label">Investment Years</label><input type="number" id="n_years" value="20"></div>
+            <input type="range" id="r_years" min="1" max="40" value="20">
+        </div>
+
+        <h3 class="label" style="margin-top:30px; border-bottom: 1px solid #eee; padding-bottom: 5px;">Injections</h3>
+        <div class="ctrl">
+            <div class="ctrl-row"><label style="font-size:12px">June 2026 Lumpsum</label><input type="number" id="n_l26" value="0"></div>
+            <input type="range" id="r_l26" min="0" max="5000000" step="50000" value="0">
+        </div>
+        <div class="ctrl">
+            <div class="ctrl-row"><label style="font-size:12px">June 2030 Lumpsum</label><input type="number" id="n_l30" value="0"></div>
+            <input type="range" id="r_l30" min="0" max="5000000" step="50000" value="0">
+        </div>
+        <div class="ctrl">
+            <div class="ctrl-row"><label style="font-size:12px">Annual Add-on</label><input type="number" id="n_lann" value="0"></div>
+            <input type="range" id="r_lann" min="0" max="2000000" step="25000" value="0">
+        </div>
+
+        <div class="milestone">
+            <div><label style="color:#991b1b; font-size:12px; font-weight:800">Keith Education</label><br><small>Withdraw 1Cr (June 2037)</small></div>
+            <label class="switch"><input type="checkbox" id="keith"><span class="slider"></span></label>
+        </div>
+
+        <div class="ctrl" style="margin-top:25px">
+            <div class="ctrl-row"><label class="label">Inflation Rate %</label><input type="number" id="n_inf" value="6"></div>
+            <input type="range" id="r_inf" min="0" max="15" value="6">
+        </div>
+    </div>
+
+    <div class="main">
+        <div class="stat-grid">
+            <div class="card">
+                <div class="label">Accumulated Corpus</div>
+                <div class="val green" id="disp_corp">₹0</div>
+                <div style="font-size:12px; color:var(--s); margin-top:5px;">Real Value: <span id="disp_corp_real" style="font-weight:bold">₹0</span></div>
+            </div>
+            <div class="card">
+                <div class="label">Growth Performance</div>
+                <div class="val highlight" id="disp_gain_perc">0%</div>
+                <div style="font-size:12px; color:var(--s); margin-top:5px;">Profit: <span id="disp_profit" style="font-weight:bold">₹0</span></div>
+            </div>
+        </div>
+
+        <div class="mini-grid">
+            <div class="card">
+                <div class="label">Total Invested</div>
+                <div class="val" id="disp_inv" style="font-size:18px">₹0</div>
+            </div>
+            <div class="card">
+                <div class="label">Initial Monthly SWP</div>
+                <div class="val highlight" id="disp_swp" style="font-size:18px">₹0</div>
+            </div>
+            <div class="card">
+                <div class="label">Initial Real Value</div>
+                <div class="val" id="disp_swp_real" style="font-size:18px">₹0</div>
+            </div>
+        </div>
+
+        <div class="card chart-box"><canvas id="mainChart"></canvas></div>
+
+        <div class="card">
+            <div class="ctrl-row">
+                <label class="label">SWP Withdrawal Rate (%) <span class="info-tag">VARIABLE BY BALANCE</span></label>
+                <input type="number" id="n_swp" value="6" step="0.1">
+            </div>
+            <input type="range" id="r_swp" min="1" max="15" step="0.1" value="6">
+            <p style="font-size:11px; color:var(--s); margin: 8px 0 0 0;">Each year, the withdrawal is recalculated as % of that year's opening balance.</p>
+        </div>
+
+        <div class="card">
+            <div class="label" style="margin-bottom:12px">Year-on-Year Adaptive SWP Projection</div>
+            <div class="scroll">
+                <table id="swpTable">
+                    <thead><tr><th style="text-align:left">Year</th><th>Opening Bal</th><th>Annual Draw</th><th>Monthly Draw</th><th>Closing Bal</th></tr></thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    const fmt = v => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(v);
+    let chartInstance = null;
+
+    function calculate() {
+        const sip_base = parseFloat(document.getElementById('n_sip').value) || 0;
+        const step = (parseFloat(document.getElementById('n_step').value) || 0) / 100;
+        const roi = (parseFloat(document.getElementById('n_roi').value) || 0) / 100;
+        const years = parseInt(document.getElementById('n_years').value) || 0;
+        const l26 = parseFloat(document.getElementById('n_l26').value) || 0;
+        const l30 = parseFloat(document.getElementById('n_l30').value) || 0;
+        const lann = parseFloat(document.getElementById('n_lann').value) || 0;
+        const inf = (parseFloat(document.getElementById('n_inf').value) || 0) / 100;
+        const swpRate = (parseFloat(document.getElementById('n_swp').value) || 0) / 100;
+        const doKeith = document.getElementById('keith').checked;
+
+        let corpus = 0, invested = 0, current_sip = sip_base;
+        let m_rate = roi / 12;
+        let chart_l = [], chart_d = [];
+
+        // Accumulation
+        for (let m = 1; m <= years * 12; m++) {
+            if (m > 1 && (m - 1) % 12 === 0) current_sip *= (1 + step);
+            corpus += current_sip; invested += current_sip;
+            if (m === 5) { corpus += l26; invested += l26; } 
+            if (m === 53) { corpus += l30; invested += l30; } 
+            if (m > 0 && m % 12 === 0) { corpus += lann; invested += lann; }
+            if (doKeith && m === 137) { corpus -= 10000000; } 
+            corpus *= (1 + m_rate);
+            if (m % 12 === 0) { chart_l.push("Year " + (m / 12)); chart_d.push(corpus > 0 ? corpus : 0); }
+        }
+
+        if (corpus < 0) corpus = 0;
+        const profit = corpus - invested;
+        const gainPerc = invested > 0 ? (profit / invested) * 100 : 0;
+        const realCorpus = corpus / Math.pow(1 + inf, years);
+        
+        // Dynamic initial SWP for display
+        const initial_m_swp = (corpus * swpRate) / 12;
+
+        document.getElementById('disp_inv').innerText = fmt(invested);
+        document.getElementById('disp_corp').innerText = fmt(corpus);
+        document.getElementById('disp_corp_real').innerText = fmt(realCorpus);
+        document.getElementById('disp_profit').innerText = fmt(profit);
+        document.getElementById('disp_gain_perc').innerText = gainPerc.toFixed(1) + "%";
+        document.getElementById('disp_swp').innerText = fmt(initial_m_swp);
+        document.getElementById('disp_swp_real').innerText = fmt(initial_m_swp / Math.pow(1 + inf, years));
+
+        // Chart Update
+        const ctx = document.getElementById('mainChart').getContext('2d');
+        if (chartInstance) chartInstance.destroy();
+        chartInstance = new Chart(ctx, {
+            type: 'line',
+            data: { labels: chart_l, datasets: [{ label: 'Wealth', data: chart_d, borderColor: '#6366f1', backgroundColor: '#6366f110', fill: true, tension: 0.3 }] },
+            options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, ticks: { callback: v => '₹' + (v / 10000000).toFixed(1) + 'Cr' } } } }
+        });
+
+        // Table Update: VARIABLE DRAW LOGIC
+        const tbody = document.querySelector('#swpTable tbody');
+        tbody.innerHTML = '';
+        let table_bal = corpus;
+        
+        if (table_bal > 0) {
+            for (let y = 1; y <= 30; y++) {
+                let opening_bal = table_bal;
+                // CORRECTED MATH: Annual draw is based on the balance at the START of the year
+                let annual_draw = opening_bal * swpRate;
+                let monthly_draw = annual_draw / 12;
+                
+                let w_actual = 0;
+                for (let m = 0; m < 12; m++) {
+                    if (table_bal <= 0) break;
+                    let draw = Math.min(table_bal, monthly_draw);
+                    table_bal -= draw;
+                    w_actual += draw;
+                    table_bal *= (1 + m_rate); // Growth on remaining balance
+                }
+                
+                tbody.innerHTML += `
+                    <tr>
+                        <td style="text-align:left; font-weight:bold">Year ${y}</td>
+                        <td>${fmt(opening_bal)}</td>
+                        <td class="red">-${fmt(w_actual)}</td>
+                        <td class="highlight">${fmt(monthly_draw)}</td>
+                        <td>${fmt(table_bal < 0 ? 0 : table_bal)}</td>
+                    </tr>`;
+                if (table_bal <= 0) break;
+            }
+        }
+    }
+
+    function sync(r_id, n_id) {
+        const r = document.getElementById(r_id); const n = document.getElementById(n_id);
+        r.addEventListener('input', () => { n.value = r.value; calculate(); });
+        n.addEventListener('input', () => { r.value = n.value; calculate(); });
+    }
+
+    window.onload = () => {
+        ['sip','step','roi','years','l26','l30','lann','inf','swp'].forEach(k => sync('r_'+k, 'n_'+k));
+        document.getElementById('keith').addEventListener('change', calculate);
+        calculate();
+    };
+</script>
+</body>
+</html>
